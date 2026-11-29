@@ -6,3 +6,4 @@ chromadb-client
 psycopg[binary]
 pgvector
 ipykernel
+streamlit
