@@ -27,7 +27,7 @@ EF_SEARCH = 64
 ESCALAS = (10_000, 50_000, 100_000)
 SEMILLA = 42
 
-# Banco de 12 preguntas con sus artículos relevantes esperados: (pregunta, [(doc_substr, articulo), ...])
+# Banco de 12 preguntas con sus artículos relevantes esperados: 
 BANCO_PREGUNTAS = [
     (
         "¿Cuántos días de vacaciones corresponden por año trabajado?",
@@ -123,7 +123,6 @@ def prueba_k_y_tiempos(conn, vq, ks=(3, 5, 10), mostrar_detalle_k=3):
     print(f"Consultas: {len(BANCO_PREGUNTAS)} | Repeticiones por consulta: {REPETICIONES} "
           f"({len(BANCO_PREGUNTAS) * REPETICIONES} mediciones por K)")
 
-    # Calentamiento
     for v in vq[:3]:
         consultar(conn, v, 10)
 
@@ -318,7 +317,7 @@ def prueba_escalabilidad(conn, emb_reales, vq):
     print("[4] COMPORTAMIENTO AL INCREMENTAR LA CANTIDAD DE REGISTROS (ESCALABILIDAD)")
     print("=" * 78)
 
-    # Primero referencia con los 2 216 registros reales
+    # Referencia con los 2216 registros reales
     tam_real = conn.execute(f"SELECT pg_size_pretty(pg_total_relation_size('{TABLA}'))").fetchone()[0]
     t_real = []
     for v in vq:

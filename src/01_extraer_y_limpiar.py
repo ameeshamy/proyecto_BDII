@@ -14,31 +14,31 @@ DOCUMENTOS = {
     "codigo_de_trabajo.pdf": {
         "documento": "Código del Trabajo",
         "categoria": "contrato de trabajo",
-        "fuente": "PENDIENTE: URL y fecha de consulta",
+        "fuente": "https://www.tsc.gob.hn/web/leyes/codigo_de_trabajo.pdf",
     },
     "DIRECTOR-DE-SALARIOS-LEY-DEL-SALARIO-MINIMO.pdf": {
         "documento": "Ley del Salario Mínimo",
         "categoria": "salarios",
-        "fuente": "PENDIENTE: URL y fecha de consulta",
+        "fuente": "https://www.trabajo.gob.hn/wp-content/uploads/2016/07/DIRECTOR-DE-SALARIOS-LEY-DEL-SALARIO-MINIMO.pdf",
     },
     "LEY DEL SERVICIO CIVIL.pdf": {
         "documento": "Ley del Servicio Civil",
         "categoria": "empleo público",
-        "fuente": "PENDIENTE: URL y fecha de consulta",
+        "fuente": "https://www.sefin.gob.hn/wp-content/uploads/leyes/LEY%20DEL%20SERVICIO%20CIVIL.pdf",
     },
     "reglamento de aplicacion de la ley del ihss.pdf": {
         "documento": "Reglamento de Aplicación de la Ley del IHSS",
         "categoria": "seguridad social",
-        "fuente": "PENDIENTE: URL y fecha de consulta",
+        "fuente": "https://honduras.eregulations.org/media/reglamento%20de%20aplicacion%20de%20la%20ley%20del%20ihss.pdf",
     },
     "Reglamento-General-de-Medidas-Preventivas-de-Accidentes-de-Trabajo-FINAL-1.pdf": {
         "documento": "Reglamento General de Medidas Preventivas de Accidentes de Trabajo",
         "categoria": "seguridad ocupacional",
-        "fuente": "PENDIENTE: URL y fecha de consulta",
+        "fuente": "https://www.trabajo.gob.hn/wp-content/uploads/2017/03/Reglamento-General-de-Medidas-Preventivas-de-Accidentes-de-Trabajo-FINAL-1.pdf",
     },
 }
 
-# Documentos con notas al pie: se descarta la letra más pequeña que (proporción × tamaño normal del texto).
+# Documentos con notas al pie: se descarta la letra más pequeña.
 FILTRAR_NOTAS = {
     "codigo_de_trabajo.pdf": 0.9,
     "LEY DEL SERVICIO CIVIL.pdf": 0.9,
@@ -121,7 +121,7 @@ def limpiar_pagina(lineas, repetidas, eliminadas):
     texto = unicodedata.normalize("NFC", texto)
     texto = re.sub(r"([a-záéíóúñ])-\n([a-záéíóúñ])", r"\1\2", texto)  # palabras partidas por guion
     texto = re.sub(r"\s*\n\s*", " ", texto)  # une líneas en un solo párrafo
-    texto = SIMBOLOS.sub(" ", texto)  # basura inline
+    texto = SIMBOLOS.sub(" ", texto)  
     texto = re.sub(r"\s{2,}", " ", texto).strip()
     return texto
 

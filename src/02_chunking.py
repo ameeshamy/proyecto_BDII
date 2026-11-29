@@ -8,12 +8,11 @@ PROC = Path("data/processed")
 OUT = Path("data/chunks")
 OUT.mkdir(parents=True, exist_ok=True)
 
-# Ajusta esto cuando elijan el modelo de embeddings: los modelos cortan el texto
-# según su límite de TOKENS (y en español un token es menos que una palabra).
+
 MAX_PALABRAS = 150
 OVERLAP = 25
-MAX_SALTO = 3  # cuántos números se pueden saltar (artículos que no aparecen) entre un artículo y el siguiente
-MAX_RACHA = 40  # tope para recuperarse de una racha de artículos sin encabezado "limpio" (ej. varios Derogado seguidos)
+MAX_SALTO = 3  
+MAX_RACHA = 40  
 
 # Reconoce: "ARTÍCULO 37.-", "Artículo 6.", "Artículo. 527.", "ARTICULO No. 4", "Artículo N.- 7"
 ENCABEZADO = re.compile(
@@ -35,10 +34,9 @@ CIERRE_FUERTE = re.compile(
 )
 
 
-# Documentos cuyos anexos (decretos de reforma, reglamento, tablas) SÍ se procesan:
 # cada decreto anexo se trata como un documento aparte, con su propia numeración.
 PROCESAR_ANEXOS = {"DIRECTOR-DE-SALARIOS-LEY-DEL-SALARIO-MINIMO.pdf"}
-LIMITE_ANEXO = 110  # palabras por chunk en los anexos (más cortos, para no partir las tablas a la mitad)
+LIMITE_ANEXO = 110  
 
 # Encabezados de los decretos anexos: "DECRETO NUMERO 717 LA JUNTA...", "ACUERDO N. 12 Tegucigalpa..."
 DECRETO = re.compile(
@@ -145,7 +143,7 @@ def trocear(texto):
     piezas = []
     for s in (x for x in re.split(r"(?<=[.;:])\s+", texto) if x.strip()):
         w = s.split()
-        if len(w) > paso:  # un tramo largo sin puntuación (una tabla, por ejemplo): se corta por palabras
+        if len(w) > paso:  
             piezas.extend(" ".join(w[i:i + paso]) for i in range(0, len(w), paso))
         else:
             piezas.append(s)
@@ -155,7 +153,7 @@ def trocear(texto):
         if actual and n + w > MAX_PALABRAS:
             chunks.append(" ".join(actual))
             cola, m = [], 0
-            for x in reversed(actual):  # solapamiento: las últimas oraciones que quepan en OVERLAP
+            for x in reversed(actual):  
                 wx = len(x.split())
                 if m + wx > OVERLAP:
                     break
