@@ -26,15 +26,18 @@ proyecto/
 │   ├── chunks/               # chunks_limpios.json
 │   └── embeddings.npy        # vectores de los chunks
 ├── notebooks/
-│   └── 03_01_embeddings.ipynb
+│   ├── 03_01_embeddings_pgvector.ipynb
+│   ├── 03_01_embeddings_qdrant.ipynb
+│   └── 08_prueba_ejemplo_chroma.py
 └── src/
     ├── 01_extraer_y_limpiar.py
     ├── 02_chunking.py
     ├── 03_filtrar_chunks.py
-    ├── 04_embeddings.py          # genera data/embeddings.npy
+    ├── 04_generar_embeddings.py  # genera data/embeddings.npy
     ├── 05_cargar_pgvector.py     # crea la tabla e índice HNSW
-    ├── buscar.py                 # consultas desde terminal
-    ├── 06_evaluacion.py          # evaluación completa
+    ├── 06_consultas_pgvector.py  # consultas semánticas desde terminal
+    ├── 07_evaluacion_pgvector.py # evaluación completa
+    ├── buscar.py                 # búsqueda léxica por palabras clave sobre chunks
     └── app.py                    # interfaz web
 ```
 
@@ -45,17 +48,18 @@ proyecto/
 
 ```powershell
 git clone https://github.com/ameeshamy/proyecto_BDII
-cd C:\proyecto
+cd proyecto_BDII
 docker compose up -d
 docker compose ps
 ```
 
-Deben aparecer `qdrant`, `chroma` y `pgvector` en estado `running`.
+Deben aparecer `qdrant`, `chroma`, `pgvector` y `adminer` en estado `running`.
 
 Comprobaciones opcionales:
 
 - Qdrant: http://localhost:6333/dashboard
-- Chroma: http://localhost:8000/api/v2/heartbeat
+- Chroma: http://localhost:8001/api/v2/heartbeat
+- Adminer (visor web de PostgreSQL): http://localhost:8081
 - pgvector:
   ```powershell
   docker compose exec pgvector psql -U postgres -d vectordb -c "SELECT extversion FROM pg_extension WHERE extname='vector';"
@@ -78,7 +82,7 @@ Set-ExecutionPolicy -Scope Process RemoteSigned
 ### 3. Generar embeddings
 
 ```powershell
-python src/04_embeddings.py
+python src/04_generar_embeddings.py
 ```
 
 ### 4. Cargar los datos en pgvector
@@ -100,20 +104,20 @@ Se abre en http://localhost:8501. Escribe una pregunta, por ejemplo: *¿Cuántos
 ## Consultas desde terminal
 
 ```powershell
-python src/buscar.py "¿Qué pasa si me despiden sin justa causa?" --k 5
-python src/buscar.py "equipo de protección personal" --categoria "seguridad ocupacional"
+python src/06_consultas_pgvector.py "¿Qué pasa si me despiden sin justa causa?" --k 5
+python src/06_consultas_pgvector.py "equipo de protección personal" --categoria "seguridad ocupacional"
 ```
 
 ## Evaluación
 
 ```powershell
-python src/06_evaluacion.py          # evaluación completa (tarda varios minutos)
-python src/06_evaluacion.py --k 3    # solo relevancia con K=3
+python src/07_evaluacion_pgvector.py          # evaluación completa (tarda varios minutos)
+python src/07_evaluacion_pgvector.py --k 3    # solo relevancia con K=3
 ```
 
 Mide aciertos y MRR con K=3, 5 y 10, latencia, comparación de métricas (coseno, L2, producto interno), índices (exacta, HNSW, IVFFlat) y escalabilidad. El reporte se guarda en `resultados_evaluacion_pgvector.txt`.
 
-> El script de evaluación funciona sin conexión a internet, así que el modelo debe estar descargado antes (basta con haber corrido `04_embeddings.py` o `app.py` una vez).
+> El script de evaluación funciona sin conexión a internet, así que el modelo debe estar descargado antes (basta con haber corrido `04_generar_embeddings.py` o `app.py` una vez).
 
 ## Notas
 
@@ -130,8 +134,8 @@ Mide aciertos y MRR con K=3, 5 y 10, latencia, comparación de métricas (coseno
 | `ModuleNotFoundError` | El venv no está activo | `.venv\Scripts\activate` |
 | `relation "documentos_leyes" does not exist` | Falta cargar la tabla | `python src/05_cargar_pgvector.py` |
 | `Connection refused` | Docker apagado | Abrir Docker Desktop y `docker compose up -d` |
-| `port is already allocated` | Puerto ocupado (5432, 6333 u 8000) | Cerrar el programa que lo usa |
-| Error de modelo sin conexión | Modelo no descargado | Correr `src/04_embeddings.py` con internet |
+| `port is already allocated` | Puerto ocupado (5432, 6333, 8001 u 8081) | Cerrar el programa que lo usa |
+| Error de modelo sin conexión | Modelo no descargado | Correr `src/04_generar_embeddings.py` con internet |
 
 ## Integrantes
 

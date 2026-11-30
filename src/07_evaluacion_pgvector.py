@@ -317,7 +317,8 @@ def prueba_escalabilidad(conn, emb_reales, vq):
     print("[4] COMPORTAMIENTO AL INCREMENTAR LA CANTIDAD DE REGISTROS (ESCALABILIDAD)")
     print("=" * 78)
 
-    # Referencia con los 2216 registros reales
+    # Referencia con los registros reales de la tabla principal
+    n_real = conn.execute(f"SELECT count(*) FROM {TABLA}").fetchone()[0]
     tam_real = conn.execute(f"SELECT pg_size_pretty(pg_total_relation_size('{TABLA}'))").fetchone()[0]
     t_real = []
     for v in vq:
@@ -325,8 +326,35 @@ def prueba_escalabilidad(conn, emb_reales, vq):
             t0 = time.perf_counter()
             consultar(conn, v, 10, "<=>")
             t_real.append((time.perf_counter() - t0) * 1000)
-    print(f"  N=   2216 (reales) | carga+ind:   1.35 s | HNSW prom: {statistics.mean(t_real):5.2f} ms | "
-          f"p95: {np.percentile(t_real, 95):5.2f} ms | Exacta:  ~9.0 ms | Tamaño: {tam_real}")
+
+    # Medir búsqueda exacta (Seq Scan forzado) sobre la tabla real sin modificar índices
+    t_real_ex = []
+    try:
+        conn.execute("SET enable_indexscan = off")
+        conn.execute("SET enable_bitmapscan = off")
+        for v in vq[:2]:
+            consultar(conn, v, 10, "<=>")
+        for v in vq:
+            for _ in range(REPETICIONES):
+                t0 = time.perf_counter()
+                consultar(conn, v, 10, "<=>")
+                t_real_ex.append((time.perf_counter() - t0) * 1000)
+    finally:
+        conn.execute("SET enable_indexscan = on")
+        conn.execute("SET enable_bitmapscan = on")
+
+    plan_real = [
+        r[0] for r in conn.execute(
+            f"EXPLAIN ANALYZE SELECT id FROM {TABLA} ORDER BY vector <=> %s::vector LIMIT 10",
+            (vq[0],),
+        ).fetchall()
+    ]
+    print(f"  N={n_real:>7} (reales) | carga+ind: precargada | HNSW prom: {statistics.mean(t_real):5.2f} ms | "
+          f"p95: {np.percentile(t_real, 95):5.2f} ms | Exacta: {statistics.mean(t_real_ex):5.1f} ms | Tamaño: {tam_real}")
+    print(f"    Plan real ({TABLA}):")
+    for linea in plan_real:
+        if any(tok in linea for tok in ("Index Scan", "Seq Scan", "Limit", "Execution Time")):
+            print("      " + linea)
 
     rng = np.random.default_rng(SEMILLA + 1)
     base = normalizar(emb_reales)
