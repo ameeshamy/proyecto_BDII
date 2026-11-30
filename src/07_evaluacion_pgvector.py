@@ -97,20 +97,11 @@ def es_relevante(doc, art, esperados):
     return any(sub.lower() in doc.lower() and art == esp_art for sub, esp_art in esperados)
 
 
-def consultar(conn, vec, k, operador="<=>"):
-    if operador == "<=>":
-        score_expr = "1 - (vector <=> %s::vector)"
-    elif operador == "<->":
-        score_expr = "vector <-> %s::vector"
-    elif operador == "<#>":
-        score_expr = "-(vector <#> %s::vector)"
-    else:
-        raise ValueError(operador)
-
+def consultar(conn, vec, k):
     sql = f"""
-        SELECT id, {score_expr} AS score, documento, categoria, articulo, pagina, contenido
+        SELECT id, 1 - (vector <=> %s::vector) AS score, documento, categoria, articulo, pagina, contenido
         FROM {TABLA}
-        ORDER BY vector {operador} %s::vector
+        ORDER BY vector <=> %s::vector
         LIMIT %s
     """
     return conn.execute(sql, (vec, vec, k)).fetchall()
@@ -138,7 +129,7 @@ def prueba_k_y_tiempos(conn, vq, ks=(3, 5, 10), mostrar_detalle_k=3):
             filas = None
             for _ in range(REPETICIONES):
                 t0 = time.perf_counter()
-                filas = consultar(conn, v, k, "<=>")
+                filas = consultar(conn, v, k)
                 t_p.append((time.perf_counter() - t0) * 1000)
             tiempos.extend(t_p)
 
@@ -173,49 +164,9 @@ def prueba_k_y_tiempos(conn, vq, ks=(3, 5, 10), mostrar_detalle_k=3):
     return resumen
 
 
-def prueba_metricas(conn, vq):
-    print("\n" + "=" * 78)
-    print("[2] COMPARACIÓN DE MÉTRICAS DE SIMILITUD (COSENO vs L2 vs PRODUCTO INTERNO)")
-    print("=" * 78)
-    metricas = [
-        ("Similitud Coseno (<=>)", "<=>"),
-        ("Distancia L2 (<->)", "<->"),
-        ("Producto Interno (<#>)", "<#>"),
-    ]
-    ids_por_metrica = {}
-    for nombre, op in metricas:
-        tiempos = []
-        ids_lista = []
-        for v in vq:
-            filas = None
-            for _ in range(REPETICIONES):
-                t0 = time.perf_counter()
-                filas = consultar(conn, v, 5, op)
-                tiempos.append((time.perf_counter() - t0) * 1000)
-            ids_lista.append([r[0] for r in filas])
-        ids_por_metrica[op] = ids_lista
-        mn, mx, prom, p95 = stats(tiempos)
-        ejemplo_score = consultar(conn, vq[0], 3, op)
-        scores_str = ", ".join(f"{r[1]:.4f}" for r in ejemplo_score)
-        print(f"  {nombre:<24} | min {mn:5.2f} | max {mx:5.2f} | prom {prom:5.2f} | p95 {p95:5.2f} ms | Top-3 P1: [{scores_str}]")
-
-    coincide_l2 = sum(
-        a == b for a, b in zip(ids_por_metrica["<=>"], ids_por_metrica["<->"])
-    )
-    coincide_ip = sum(
-        a == b for a, b in zip(ids_por_metrica["<=>"], ids_por_metrica["<#>"])
-    )
-    print(
-        f"\n  Coincidencia exacta de ranking Top-5 vs Coseno -> "
-        f"L2: {coincide_l2}/{len(vq)} | Producto Interno: {coincide_ip}/{len(vq)}"
-    )
-    print("  Nota: Con vectores normalizados (norma L2 = 1.0), Coseno, L2 y Producto Interno")
-    print("  producen el mismo ordenamiento matemático; cambia la escala del score y el índice usado.")
-
-
 def prueba_indexacion(conn, emb_reales, vq):
     print("\n" + "=" * 78)
-    print("[3] COMPORTAMIENTO DE LA INDEXACIÓN (EXACTA vs HNSW vs IVFFLAT)")
+    print("[2] COMPORTAMIENTO DE LA INDEXACIÓN (EXACTA vs HNSW vs IVFFLAT)")
     print("=" * 78)
     print("  Usando 20 000 vectores (distribución real) para forzar uso efectivo de índices:")
 
@@ -242,7 +193,7 @@ def prueba_indexacion(conn, emb_reales, vq):
     conn.execute("ANALYZE eval_idx")
     sql = "SELECT id FROM eval_idx ORDER BY vector <=> %s::vector LIMIT 10"
 
-    # 3.1 Sin índice (Seq Scan / exacta)
+    # 2.1 Sin índice (Seq Scan / exacta)
     for q in consultas[:3]:
         conn.execute(sql, (q,)).fetchall()
     t_ex = []
@@ -253,7 +204,7 @@ def prueba_indexacion(conn, emb_reales, vq):
     mn, mx, prom, p95 = stats(t_ex)
     print(f"  Sin índice (Exacta)      | const:   0.00 s | min {mn:5.2f} | max {mx:5.2f} | prom {prom:5.2f} | p95 {p95:5.2f} ms | Recall@10: 100.0%")
 
-    # 3.2 HNSW con distintos ef_search
+    # 2.2 HNSW con distintos ef_search
     t0 = time.perf_counter()
     conn.execute("CREATE INDEX idx_eval_hnsw ON eval_idx USING hnsw (vector vector_cosine_ops) WITH (m = 16, ef_construction = 100)")
     conn.execute("ANALYZE eval_idx")
@@ -283,7 +234,7 @@ def prueba_indexacion(conn, emb_reales, vq):
     ]
     conn.execute("DROP INDEX idx_eval_hnsw")
 
-    # 3.3 IVFFlat (lists=100, probes=10)
+    # 2.3 IVFFlat (lists=100, probes=10)
     t0 = time.perf_counter()
     conn.execute("CREATE INDEX idx_eval_ivf ON eval_idx USING ivfflat (vector vector_cosine_ops) WITH (lists = 100)")
     conn.execute("ANALYZE eval_idx")
@@ -314,7 +265,7 @@ def prueba_indexacion(conn, emb_reales, vq):
 
 def prueba_escalabilidad(conn, emb_reales, vq):
     print("\n" + "=" * 78)
-    print("[4] COMPORTAMIENTO AL INCREMENTAR LA CANTIDAD DE REGISTROS (ESCALABILIDAD)")
+    print("[3] COMPORTAMIENTO AL INCREMENTAR LA CANTIDAD DE REGISTROS (ESCALABILIDAD)")
     print("=" * 78)
 
     # Referencia con los registros reales de la tabla principal
@@ -324,7 +275,7 @@ def prueba_escalabilidad(conn, emb_reales, vq):
     for v in vq:
         for _ in range(REPETICIONES):
             t0 = time.perf_counter()
-            consultar(conn, v, 10, "<=>")
+            consultar(conn, v, 10)
             t_real.append((time.perf_counter() - t0) * 1000)
 
     # Medir búsqueda exacta (Seq Scan forzado) sobre la tabla real sin modificar índices
@@ -333,11 +284,11 @@ def prueba_escalabilidad(conn, emb_reales, vq):
         conn.execute("SET enable_indexscan = off")
         conn.execute("SET enable_bitmapscan = off")
         for v in vq[:2]:
-            consultar(conn, v, 10, "<=>")
+            consultar(conn, v, 10)
         for v in vq:
             for _ in range(REPETICIONES):
                 t0 = time.perf_counter()
-                consultar(conn, v, 10, "<=>")
+                consultar(conn, v, 10)
                 t_real_ex.append((time.perf_counter() - t0) * 1000)
     finally:
         conn.execute("SET enable_indexscan = on")
@@ -446,7 +397,6 @@ def main():
         print(f"Índice principal: HNSW (coseno, m=16, ef_construction=100, ef_search={EF_SEARCH})")
 
         prueba_k_y_tiempos(conn, vq, ks=(3, 5, 10), mostrar_detalle_k=3)
-        prueba_metricas(conn, vq)
         prueba_indexacion(conn, emb_reales, vq)
         prueba_escalabilidad(conn, emb_reales, vq)
 
